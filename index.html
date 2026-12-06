@@ -1,5 +1,4 @@
 <!doctype html>
-<!-- ClickHire v2 -->
 <html lang="en">
 <head>
 <meta charset="utf-8" />
@@ -445,6 +444,9 @@ body.desc-suppress .job-desc-pop{opacity:0!important;visibility:hidden!important
 .voice-remove-btn{border-color:var(--red);color:var(--red)}
 .voice-remove-btn:hover{background:var(--red-soft)}
 #elVoicePanel button[hidden]{display:none!important}
+/* Interview Prep simplified (Rachel only): voice picker, sample cards, ElevenLabs toggle/test, Shimmer fallback panel, clone section and long explainer paragraphs stay in the markup but are hidden — only the mic, the ElevenLabs key field and the Rachel banner show. */
+#elVoicePicker,#elSampleList,#elToggle,#elTestBtn,#interviewerVoicePanel,#yourVoicePanel{display:none!important}
+#voicePanel .wv-lead{display:none!important}
 .voice-stage{display:none}
 .voice-stage.show{display:block}
 .mic-btn{width:64px;height:64px;min-height:64px;border-radius:50%;border:none;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:var(--shadow);cursor:pointer;padding:0}
@@ -1557,8 +1559,8 @@ button.avatar:active{transform:scale(.97)}
               <p class="voice-key-state" id="voiceKeyState" role="status"></p>
             </div>
             <div class="interviewer-voice" id="elVoicePanel">
-              <h3>Interviewer voice — ElevenLabs: warm, feminine &amp; natural</h3>
-              <p class="wv-lead">This is the new first-choice voice: <b>ElevenLabs text-to-speech</b> — the same voice technology behind Marty at myofferwise, but with a <b>warm female voice</b> instead of a man's. The interviewer defaults to <b>Rachel — warm, calm and natural</b>, and you can switch to a few other warm feminine voices below and <b>hear a sample of each before you start</b>. It runs on <b>your own ElevenLabs key</b> (the free tier is enough to practise) — save it once in the box below, just like the follow-up key above, and it is remembered in this browser. If ElevenLabs can't play for any reason, the interviewer falls back to the OpenAI soft cloud voice below, then to the built-in device voice. The banner always tells you which voice is actually active.</p>
+              <h3>Interviewer voice — Rachel (warm, calm &amp; natural)</h3>
+              <p class="wv-lead" style="display:none">This is the new first-choice voice: <b>ElevenLabs text-to-speech</b> — the same voice technology behind Marty at myofferwise, but with a <b>warm female voice</b> instead of a man's. The interviewer defaults to <b>Rachel — warm, calm and natural</b>, and you can switch to a few other warm feminine voices below and <b>hear a sample of each before you start</b>. It runs on <b>your own ElevenLabs key</b> (the free tier is enough to practise) — save it once in the box below, just like the follow-up key above, and it is remembered in this browser. If ElevenLabs can't play for any reason, the interviewer falls back to the OpenAI soft cloud voice below, then to the built-in device voice. The banner always tells you which voice is actually active.</p>
               <div class="warm-active-banner builtin" id="elActiveBanner" role="status" aria-live="polite">
                 <span class="warm-dot" aria-hidden="true"></span>
                 <div style="flex:1;min-width:0"><b id="elActiveTitle">Checking which voice is active…</b><span id="elActiveText">One moment.</span></div>
@@ -1575,9 +1577,9 @@ button.avatar:active{transform:scale(.97)}
               </div>
               <p class="voice-key-state" id="elKeyState" role="status"></p>
               <p class="yv-note">Your key is saved in <b>this browser only</b> and is sent <b>only</b> directly from your browser to ElevenLabs when the interviewer speaks — never to ClickHire or any other server. Use <b>Change key</b> to replace it or <b>Remove key</b> to delete it. Get a free key at elevenlabs.io (sign up → profile → API Keys); the free tier includes monthly characters, and each practice question is short. On a shared device, remove the key when you are done.</p>
-              <div class="yv-field">
+              <div class="yv-field" style="display:none">
                 <label for="elVoicePicker">Warm feminine voices — hear each one below before you choose</label>
-                <select id="elVoicePicker" aria-label="Choose the interviewer's ElevenLabs voice">
+                <select id="elVoicePicker" style="display:none" aria-label="Choose the interviewer's ElevenLabs voice">
                   <option value="rachel" selected>Rachel — warm, calm &amp; natural (picked for you)</option>
                   <option value="bella">Bella — soft, gentle &amp; warm</option>
                   <option value="charlotte">Charlotte — warm &amp; conversational</option>
@@ -1585,23 +1587,23 @@ button.avatar:active{transform:scale(.97)}
                   <option value="lily">Lily — warm, smooth &amp; calm</option>
                 </select>
               </div>
-              <div class="voice-sample-list" id="elSampleList" aria-label="Hear a sample of each ElevenLabs voice">
+              <div class="voice-sample-list" id="elSampleList" style="display:none" aria-label="Hear a sample of each ElevenLabs voice">
                 <div class="voice-sample-row is-selected" data-el-row="rachel"><div class="vs-info"><b>Rachel <span class="vs-picked">· Picked for you — warm &amp; natural</span></b><span>The classic ElevenLabs female voice — warm, calm and natural, like a kind interviewer sitting beside you.</span></div><button type="button" class="ghost-btn el-sample-btn" data-el-sample="rachel">▶ Hear a sample</button></div>
                 <div class="voice-sample-row" data-el-row="bella"><div class="vs-info"><b>Bella</b><span>Soft, gentle and warm — a quieter, tender delivery.</span></div><button type="button" class="ghost-btn el-sample-btn" data-el-sample="bella">▶ Hear a sample</button></div>
                 <div class="voice-sample-row" data-el-row="charlotte"><div class="vs-info"><b>Charlotte</b><span>Warm and conversational, with a relaxed, friendly lilt.</span></div><button type="button" class="ghost-btn el-sample-btn" data-el-sample="charlotte">▶ Hear a sample</button></div>
                 <div class="voice-sample-row" data-el-row="elli"><div class="vs-info"><b>Elli</b><span>Friendly, bright and youthful — cheerful without rushing.</span></div><button type="button" class="ghost-btn el-sample-btn" data-el-sample="elli">▶ Hear a sample</button></div>
                 <div class="voice-sample-row" data-el-row="lily"><div class="vs-info"><b>Lily</b><span>Warm, smooth and calm — steady and reassuring.</span></div><button type="button" class="ghost-btn el-sample-btn" data-el-sample="lily">▶ Hear a sample</button></div>
               </div>
-              <p class="yv-note" style="margin-bottom:12px">Tap <b>Hear a sample</b> on any voice to listen to the same sample question in that voice — hearing one also selects it, and your pick is then used for every question. Samples need your ElevenLabs key: without a key, a sample plays in the next available voice instead, so save your key first to hear the real difference.</p>
-              <div class="yv-row" role="group" aria-label="ElevenLabs voice controls">
-                <button type="button" class="btn btn-outline btn-sm yv-toggle-on" id="elToggle" aria-pressed="true">ElevenLabs voice: On</button>
-                <button type="button" class="btn btn-accent btn-sm" id="elTestBtn">Hear a sample</button>
+              <p class="yv-note" style="display:none;margin-bottom:12px">Tap <b>Hear a sample</b> on any voice to listen to the same sample question in that voice — hearing one also selects it, and your pick is then used for every question. Samples need your ElevenLabs key: without a key, a sample plays in the next available voice instead, so save your key first to hear the real difference.</p>
+              <div class="yv-row" style="display:none" role="group" aria-label="ElevenLabs voice controls">
+                <button type="button" class="btn btn-outline btn-sm yv-toggle-on" id="elToggle" style="display:none" aria-pressed="true">ElevenLabs voice: On</button>
+                <button type="button" class="btn btn-accent btn-sm" id="elTestBtn" style="display:none">Hear a sample</button>
               </div>
               <p class="yv-status" id="elVoiceStatus" role="status" aria-live="polite"></p>
             </div>
-            <div class="interviewer-voice" id="interviewerVoicePanel">
+            <div class="interviewer-voice" id="interviewerVoicePanel" style="display:none">
               <h3>Interviewer voice — soft, gentle &amp; sweet, like Muse</h3>
-              <p class="wv-lead">This is the fallback cloud voice, used when ElevenLabs above is off or has no key: <b>Shimmer, the softest OpenAI cloud voice</b>, spoken <b>very slowly and gently</b>: soft, warm and melodic, sweet like a singer, with natural expression and unhurried pauses. It runs on <b>OpenAI text-to-speech</b> with <b>your own OpenAI key</b> — if you have saved a ChatGPT (OpenAI) key above, it is used automatically. <b>Important:</b> without an OpenAI key (and without an ElevenLabs key) you are <em>not</em> hearing Shimmer at all — you are hearing this device's built-in voice, which is the robotic one. The banner below always tells you which voice is actually active.</p>
+              <p class="wv-lead" style="display:none">This is the fallback cloud voice, used when ElevenLabs above is off or has no key: <b>Shimmer, the softest OpenAI cloud voice</b>, spoken <b>very slowly and gently</b>: soft, warm and melodic, sweet like a singer, with natural expression and unhurried pauses. It runs on <b>OpenAI text-to-speech</b> with <b>your own OpenAI key</b> — if you have saved a ChatGPT (OpenAI) key above, it is used automatically. <b>Important:</b> without an OpenAI key (and without an ElevenLabs key) you are <em>not</em> hearing Shimmer at all — you are hearing this device's built-in voice, which is the robotic one. The banner below always tells you which voice is actually active.</p>
               <div class="warm-active-banner builtin" id="warmActiveBanner" role="status" aria-live="polite">
                 <span class="warm-dot" aria-hidden="true"></span>
                 <div style="flex:1;min-width:0"><b id="warmActiveTitle">Checking which voice is active…</b><span id="warmActiveText">One moment.</span></div>
@@ -1635,9 +1637,9 @@ button.avatar:active{transform:scale(.97)}
               </div>
               <p class="yv-status" id="warmVoiceStatus" role="status" aria-live="polite"></p>
             </div>
-            <div class="your-voice" id="yourVoicePanel">
+            <div class="your-voice" id="yourVoicePanel" style="display:none">
               <h3>Your voice — the interviewer in your voice (optional)</h3>
-              <p class="yv-lead">The browser's built-in voices can't clone a voice — they can only pick from the voices already on your phone, which is why they can still sound robotic. <b>Cloning needs a cloud voice service.</b> This section is optional — the sweet cloud voice above already reads your questions warmly. But if you'd like the interviewer to sound like <b>you</b>: with your own ElevenLabs key, you record a short sample below, tap <b>Clone my voice</b>, and the interviewer will read every question in your cloned voice — warm, sweet and natural, like a real person speaking. The voice picked above stays as the fallback if anything goes wrong.</p>
+              <p class="yv-lead" style="display:none">The browser's built-in voices can't clone a voice — they can only pick from the voices already on your phone, which is why they can still sound robotic. <b>Cloning needs a cloud voice service.</b> This section is optional — the sweet cloud voice above already reads your questions warmly. But if you'd like the interviewer to sound like <b>you</b>: with your own ElevenLabs key, you record a short sample below, tap <b>Clone my voice</b>, and the interviewer will read every question in your cloned voice — warm, sweet and natural, like a real person speaking. The voice picked above stays as the fallback if anything goes wrong.</p>
               <div class="yv-script">
                 <b>Read this out loud — about 30 seconds</b>
                 <p>“Hi, I'm really glad you're here. Let's practise together, nice and relaxed. Tell me about a time you solved a tricky problem at work — what happened, what steps you took, and what you learned from it. Take your time, there's no rush at all. Just be yourself, speak warmly and naturally, like you're talking to a friend. You've got this, and I'm right here with you.”</p>
@@ -4885,8 +4887,11 @@ function elIsActive(){
 }
 function elSpeakViaElevenLabs(text, voiceOverride){
   var key = elKey();
-  var choice = voiceOverride || elVoiceChoice;
-  var voice = EL_VOICES[choice] || EL_VOICES.rachel;
+  /* Rachel is the finalized interviewer voice — always Rachel, even
+     though the voice picker is hidden in the simplified panel. */
+  var choice = 'rachel';
+  elVoiceChoice = 'rachel';
+  var voice = EL_VOICES.rachel;
   var seq = ++elSpeakSeq;
   if('speechSynthesis' in window){ try{ window.speechSynthesis.cancel(); }catch(e){} }
   cloneStopAudio();
@@ -4911,7 +4916,7 @@ function elSpeakViaElevenLabs(text, voiceOverride){
     if(p && p.catch) p.catch(function(){ if(seq === elSpeakSeq) elFallbackSpeak(text); });
   }).catch(function(){
     if(seq !== elSpeakSeq) return;
-    elSetStatus('The ElevenLabs voice could not play just now, so the next voice read that one. Check your ElevenLabs key and free-tier credits, then tap “Hear a sample” to try again.', 'err');
+    elSetStatus('The ElevenLabs voice could not play just now, so the next voice read that one. Check your ElevenLabs key and free-tier credits, then try again.', 'err');
     elFallbackSpeak(text);
     if(typeof warmUpdateBanner === 'function') warmUpdateBanner();
   });
@@ -5022,8 +5027,8 @@ function warmUpdateBanner(){
   }
   if(typeof elIsActive === 'function' && elIsActive()){
     banner.className = 'warm-active-banner cloud';
-    title.textContent = 'Active voice: ElevenLabs — ' + elVoiceLabel(elVoiceChoice) + ' ✓';
-    txt.textContent = 'You are hearing the warm, feminine, natural ElevenLabs voice — this is the new one. Tap “Hear a sample” on any voice in the ElevenLabs panel above to compare before you choose.';
+    title.textContent = 'Active voice: ElevenLabs — Rachel ✓';
+    txt.textContent = 'You are hearing Rachel — warm, calm and natural. This is your interviewer voice.';
     mirrorToEl();
     return;
   }
@@ -5745,11 +5750,11 @@ function voiceStopListening(){
       return;
     }
     if(elKeyStored()){
-      elSetStatus('Ready — your saved ElevenLabs key powers the warm feminine voice (' + elVoiceLabel(elVoiceChoice) + '). Tap “Hear a sample” on any voice above to compare.', 'ok');
+      elSetStatus('Ready — your saved ElevenLabs key powers Rachel, your interviewer voice (warm, calm & natural).', 'ok');
     } else if(elKey()){
-      elSetStatus('Ready — the ElevenLabs key from the clone section below powers the warm feminine voice (' + elVoiceLabel(elVoiceChoice) + '). Save a key in the box above and it will be remembered here.', 'ok');
+      elSetStatus('Ready — your ElevenLabs key powers Rachel, your interviewer voice (warm, calm & natural). Save a key in the box above and it will be remembered here.', 'ok');
     } else {
-      elSetStatus('Add your free ElevenLabs key to hear the warm feminine voice: right now you are on the fallback voices. Paste your key in the box above, tap Save key, and ' + elVoiceLabel(elVoiceChoice) + ' takes over.');
+      elSetStatus('Add your free ElevenLabs key to hear Rachel: right now you are on the fallback voices. Paste your key in the box above, tap Save key, and Rachel takes over.');
     }
   }
   saveBtn.addEventListener('click', function(){
