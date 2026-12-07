@@ -2927,6 +2927,11 @@ var currentJob = null;
 
 function jobById(id){ for(var i=0;i<JOBS.length;i++) if(JOBS[i].id===id) return JOBS[i]; return null; }
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+/* Only links starting with http:// or https:// are rendered as job
+   links. Swept job data comes from careers pages, so a compromised
+   page could otherwise smuggle in a javascript: link. Anything else
+   renders as no link at all. */
+function safeJobUrl(u){ var s = String(u || '').trim(); return /^https?:\/\//i.test(s) ? s : ''; }
 
 var MISSING_POOL = ["Stakeholder management","Agile delivery","Jira","Advanced Excel","Process mapping","Design systems"];
 function jobInList(j){ return myList.some(function(m){return m.jobId===j.id && (m.status==="Applied"||m.status==="Interview"||m.status==="In review");}); }
@@ -2954,6 +2959,7 @@ function chipsHtml(j){
 }
 function actionsHtml(j, withDesc){
   var saved = savedIds[j.id];
+  var u = safeJobUrl(j.url);
   return '<div class="job-actions">'
     + (jobConfirmedApplied(j) ? ''
               : jobInList(j) ? '<button class="btn btn-navy btn-sm" disabled style="opacity:.75">Applied</button>'
@@ -2963,7 +2969,7 @@ function actionsHtml(j, withDesc){
     + '<button type="button" class="ghost-btn" data-action="connections" data-job-id="'+j.id+'">Connections</button>'
     + '<button type="button" class="ghost-btn" data-action="tailor" data-job-id="'+j.id+'">Tailor CV</button>'
     + '<span class="spacer"></span>'
-    + (j.url ? '<a class="view-posting-link" href="'+esc(j.url)+'" target="_blank" rel="noopener" title="Open the original posting to read it — Apply here fills it for you">View posting ↗</a>' : '')
+    + (u ? '<a class="view-posting-link" href="'+esc(u)+'" target="_blank" rel="noopener" title="Open the original posting to read it — Apply here fills it for you">View posting ↗</a>' : '')
     + '<button type="button" class="ghost-btn" data-action="prep" data-job-id="'+j.id+'">Interview prep</button>'
     + '</div>';
 }
@@ -3180,6 +3186,7 @@ function toggleFeedDesc(btn, ev){
 function feedRowHtml(j){
   var saved = savedIds[j.id];
   var applied = jobConfirmedApplied(j);
+  var u = safeJobUrl(j.url);
   var payHtml = (j.pay && j.pay !== 'Pay not listed')
     ? '<div class="feed-pay">' + esc(j.pay) + '<span class="feed-match"> · ' + j.match + '% match</span></div>'
     : '<div class="feed-pay"><span class="feed-match">' + j.match + '% profile match</span></div>';
@@ -3201,7 +3208,7 @@ function feedRowHtml(j){
     + '<button type="button" class="feed-link" data-action="tailor" data-job-id="' + j.id + '">Tailor CV</button>'
     + '<button type="button" class="feed-link" data-action="prep" data-job-id="' + j.id + '">Interview prep</button>'
     + '<button type="button" class="feed-link" onclick="toggleExplain(this)" aria-expanded="false">Why ' + j.match + '%?</button>'
-    + (j.url ? '<a class="feed-link" href="' + esc(j.url) + '" target="_blank" rel="noopener">View posting ↗</a>' : '')
+    + (u ? '<a class="feed-link" href="' + esc(u) + '" target="_blank" rel="noopener">View posting ↗</a>' : '')
     + '</div></article>';
 }
 /* Touch: tapping a job title toggles its description popup open/closed
@@ -3409,7 +3416,7 @@ function openApply(id){
   var re = document.getElementById('amRecordErr'); if(re){ re.style.display = 'none'; re.textContent = ''; }
   var ac = document.getElementById('amConfirm'); ac.disabled = false; ac.textContent = 'Confirm — prepare my filled application';
   var xo = document.getElementById('chExtOpen');
-  if(xo){ xo.href = currentJob.url; xo.textContent = 'Open ' + currentJob.company + '\u2019s application form'; }
+  if(xo){ xo.href = safeJobUrl(currentJob.url) || '#'; xo.textContent = 'Open ' + currentJob.company + '\u2019s application form'; }
   document.getElementById('applyModal').classList.add('show');
 }
 document.getElementById('amClose').addEventListener('click', function(){ document.getElementById('applyModal').classList.remove('show'); });
@@ -5967,6 +5974,53 @@ function storeGet(key){ try { var raw = window.localStorage.getItem(key); return
 function storeSet(key, val){ try { window.localStorage.setItem(key, JSON.stringify(val)); } catch(e){} }
 function loadAccounts(){ return storeGet(ACCOUNTS_KEY) || {}; }
 function saveAccounts(a){ storeSet(ACCOUNTS_KEY, a); }
+/* ---- Passwords are stored only as salted hashes, never in plain text.
+   New accounts store "sha256:<salt>:<hex>" (Web Crypto SHA-256). Where
+   Web Crypto is unavailable (non-secure contexts) a salted fallback
+   hash ("fb:<salt>:<hex>") is used instead, so registration never
+   breaks and the password is still never stored in plain text.
+   Accounts created before this change keep a plain-text password until
+   their next login, when it is verified and then re-stored as a hash. */
+function chMakeSalt(){
+  var bytes = new Uint8Array(16);
+  if(window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+  else for(var i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.prototype.map.call(bytes, function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+}
+function chFallbackHash(str){
+  var h1 = 0x811c9dc5, h2 = 0x01000193;
+  for(var r = 0; r < 8; r++){
+    for(var i = 0; i < str.length; i++){
+      var c = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (c + r), 0x85ebca6b) >>> 0;
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 13), 0x5bd1e995) >>> 0;
+    h2 = Math.imul(h2 ^ (h2 >>> 15), 0x27d4eb2d) >>> 0;
+  }
+  return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8);
+}
+function chHashPassword(pass, salt){
+  var input = salt + '\u0000' + pass;
+  if(window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined'){
+    try {
+      var data = new TextEncoder().encode(input);
+      return window.crypto.subtle.digest('SHA-256', data).then(function(buf){
+        var hex = Array.prototype.map.call(new Uint8Array(buf), function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+        return 'sha256:' + salt + ':' + hex;
+      }).catch(function(){ return 'fb:' + salt + ':' + chFallbackHash(input); });
+    } catch(e){ /* fall through to the fallback below */ }
+  }
+  return Promise.resolve('fb:' + salt + ':' + chFallbackHash(input));
+}
+function chIsHashed(stored){ return typeof stored === 'string' && (stored.indexOf('sha256:') === 0 || stored.indexOf('fb:') === 0); }
+function chCheckPassword(pass, stored){
+  if(!chIsHashed(stored)) return Promise.resolve(pass === stored);
+  var parts = String(stored).split(':');
+  if(parts.length !== 3) return Promise.resolve(false);
+  if(parts[0] === 'fb') return Promise.resolve('fb:' + parts[1] + ':' + chFallbackHash(parts[1] + '\u0000' + pass) === stored);
+  return chHashPassword(pass, parts[1]).then(function(h){ return h === stored; });
+}
 function loadProfiles(){ return storeGet(PROFILES_KEY) || {}; }
 function setSession(email){ try { if(email) window.localStorage.setItem(SESSION_KEY, email); else window.localStorage.removeItem(SESSION_KEY); } catch(e){} }
 function getSession(){ try { return window.localStorage.getItem(SESSION_KEY) || ''; } catch(e){ return ''; } }
@@ -6148,32 +6202,55 @@ function chContinueWithGoogleUser(user){
   var accounts = loadAccounts();
   var acct = accounts[email] || null;
   var isNew = !acct;
-  if(!acct){
-    acct = { name: name, pass: 'google-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2), verified: true, provider: 'google' };
-    accounts[email] = acct;
-    saveAccounts(accounts);
-  } else if(!acct.verified || !acct.provider){
-    acct.verified = true;
-    if(!acct.provider) acct.provider = 'google';
-    accounts[email] = acct;
-    saveAccounts(accounts);
+  function proceed(){
+    REGISTERED_NAME = acct.name || name;
+    REGISTERED_EMAIL = email;
+    REGISTERED_PASS = '';
+    previewAccount = false;
+    ACCOUNT_VERIFIED = true;
+    applyIdentity(REGISTERED_NAME, email);
+    loadProfileFor(email);
+    if(isNew) applyOnboardingToProfile(); /* writes the prefilled name + email onto the new profile */
+    document.getElementById('loginEmail').value = email;
+    setSession(email);
+    obGmailBusy(false);
+    obGmailStatus('', false);
+    finishLogin();
+    toast(isNew
+      ? ('Signed in with Gmail \u2014 welcome to ClickHire, ' + REGISTERED_NAME.split(' ')[0] + '. Your account is ready; add your cell and resume on your Profile any time.')
+      : ('Signed in with Gmail \u2014 welcome back, ' + REGISTERED_NAME.split(' ')[0] + '.'));
   }
-  REGISTERED_NAME = acct.name || name;
-  REGISTERED_EMAIL = email;
-  REGISTERED_PASS = acct.pass;
-  previewAccount = false;
-  ACCOUNT_VERIFIED = true;
-  applyIdentity(REGISTERED_NAME, email);
-  loadProfileFor(email);
-  if(isNew) applyOnboardingToProfile(); /* writes the prefilled name + email onto the new profile */
-  document.getElementById('loginEmail').value = email;
-  setSession(email);
-  obGmailBusy(false);
-  obGmailStatus('', false);
-  finishLogin();
-  toast(isNew
-    ? ('Signed in with Gmail \u2014 welcome to ClickHire, ' + REGISTERED_NAME.split(' ')[0] + '. Your account is ready; add your cell and resume on your Profile any time.')
-    : ('Signed in with Gmail \u2014 welcome back, ' + REGISTERED_NAME.split(' ')[0] + '.'));
+  if(!acct){
+    /* The Google account's sign-in token is stored only as a salted
+       hash, like every other password — it is never typed by the user. */
+    var token = 'google-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    chHashPassword(token, chMakeSalt()).then(function(hash){
+      acct = { name: name, pass: hash, verified: true, provider: 'google' };
+      accounts[email] = acct;
+      saveAccounts(accounts);
+      proceed();
+    });
+  } else {
+    if(!acct.verified || !acct.provider){
+      acct.verified = true;
+      if(!acct.provider) acct.provider = 'google';
+    }
+    /* A password stored in plain text (from before hashing) is upgraded
+       to a salted hash now — the stored value is the password itself,
+       so hashing it keeps the account working. */
+    if(acct.pass && !chIsHashed(acct.pass)){
+      chHashPassword(acct.pass, chMakeSalt()).then(function(hash){
+        acct.pass = hash;
+        accounts[email] = acct;
+        saveAccounts(accounts);
+        proceed();
+      });
+    } else {
+      accounts[email] = acct;
+      saveAccounts(accounts);
+      proceed();
+    }
+  }
 }
 function chStartGoogleRedirect(){
   if(!chAuth || typeof firebase === 'undefined') return;
@@ -6303,25 +6380,28 @@ document.getElementById('registerForm').addEventListener('submit', function(e){
   if(accounts[email]){ fail('An account is already registered with that email in this browser — log in with it instead. Your profile and resume link are saved under it.', 'regEmail'); return; }
   err.classList.remove('show');
   /* Persist the account in this browser, keyed by email, so it is still
-     here after a reload or a logout — no registering twice. */
-  accounts[email] = { name: name, pass: pass, verified: false };
-  saveAccounts(accounts);
-  REGISTERED_NAME = name;
-  REGISTERED_EMAIL = email;
-  REGISTERED_PASS = pass;
-  previewAccount = false;
-  applyIdentity(name, email);
-  loadProfileFor(email); /* a brand-new account starts with an empty profile */
-  applyOnboardingToProfile(); /* the wizard's answers + resume go onto that profile */
-  document.getElementById('loginEmail').value = email;
-  document.getElementById('regPass').value = '';
-  document.getElementById('regPass2').value = '';
-  /* Email verification: a verification email is sent; the account cannot
-     log in until the code from that email is entered here. */
-  ACCOUNT_VERIFIED = false;
-  sendVerificationCode();
-  showAuthPanel('verify');
-  toast('Account created — your verification code is shown on the next screen. Email sending isn\u2019t connected yet, so nothing was emailed.');
+     here after a reload or a logout — no registering twice. The password
+     is stored only as a salted hash, never in plain text. */
+  chHashPassword(pass, chMakeSalt()).then(function(hash){
+    accounts[email] = { name: name, pass: hash, verified: false };
+    saveAccounts(accounts);
+    REGISTERED_NAME = name;
+    REGISTERED_EMAIL = email;
+    REGISTERED_PASS = '';
+    previewAccount = false;
+    applyIdentity(name, email);
+    loadProfileFor(email); /* a brand-new account starts with an empty profile */
+    applyOnboardingToProfile(); /* the wizard's answers + resume go onto that profile */
+    document.getElementById('loginEmail').value = email;
+    document.getElementById('regPass').value = '';
+    document.getElementById('regPass2').value = '';
+    /* Email verification: a verification email is sent; the account cannot
+       log in until the code from that email is entered here. */
+    ACCOUNT_VERIFIED = false;
+    sendVerificationCode();
+    showAuthPanel('verify');
+    toast('Account created — your verification code is shown on the next screen. Email sending isn\u2019t connected yet, so nothing was emailed.');
+  });
 });
 
 /* ---- Email verification flow ---- */
@@ -6369,28 +6449,38 @@ document.getElementById('loginForm').addEventListener('submit', function(e){
   var acct = accounts[email] || null;
   var isPreview = !acct && email === 'jobseeker@example.com';
   if(!acct && !isPreview){ err.textContent = 'No account is registered with that email in this browser. Accounts and profiles are saved on this device — check the email you registered with here, or create the account first.'; err.classList.add('show'); document.getElementById('loginEmail').focus(); return; }
-  var expectedPass = acct ? acct.pass : 'preview123';
+  var storedPass = acct ? acct.pass : 'preview123';
   var isVerified = acct ? !!acct.verified : true;
   if(!isVerified){
     /* Not logged in yet — only the verification flow needs to know which
        account the code belongs to; the identity switches on success. */
-    REGISTERED_NAME = acct.name; REGISTERED_EMAIL = email; REGISTERED_PASS = acct.pass; previewAccount = false; ACCOUNT_VERIFIED = false;
+    REGISTERED_NAME = acct.name; REGISTERED_EMAIL = email; REGISTERED_PASS = ''; previewAccount = false; ACCOUNT_VERIFIED = false;
     err.textContent = 'This account\u2019s email is not verified yet, so it cannot log in. Enter the 6-digit code shown on the verification screen to activate it.'; err.classList.add('show'); sendVerificationCode(); showAuthPanel('verify'); return;
   }
-  if(pass !== expectedPass){ err.textContent = isPreview ? 'That password doesn\u2019t match this account. Use the password you registered with (preview password: preview123).' : 'That password doesn\u2019t match this account. Use the password you created when you registered.'; err.classList.add('show'); document.getElementById('loginPass').focus(); return; }
-  err.classList.remove('show');
-  /* Credentials check out: switch the identity to this account and load
-     the profile + resume link saved under its email. */
-  REGISTERED_NAME = acct ? acct.name : 'Job seeker';
-  REGISTERED_EMAIL = email;
-  REGISTERED_PASS = expectedPass;
-  previewAccount = isPreview;
-  ACCOUNT_VERIFIED = true;
-  applyIdentity(REGISTERED_NAME, email);
-  loadProfileFor(email);
-  setSession(email);
-  finishLogin();
-  toast(resumeLinked ? 'Logged in — welcome back. Your profile and your resume link are right where you left them.' : 'Logged in — welcome back. Your profile is tied to this account.');
+  /* Passwords are stored as salted hashes. A password stored in plain
+     text (from before hashing) is verified as before and then re-stored
+     as a hash, so nobody is locked out by the change. */
+  chCheckPassword(pass, storedPass).then(function(ok){
+    if(!ok){ err.textContent = isPreview ? 'That password doesn\u2019t match this account. Use the password you registered with (preview password: preview123).' : 'That password doesn\u2019t match this account. Use the password you created when you registered.'; err.classList.add('show'); document.getElementById('loginPass').focus(); return; }
+    if(acct && !chIsHashed(acct.pass)){
+      chHashPassword(pass, chMakeSalt()).then(function(hash){
+        var a = loadAccounts(); if(a[email]){ a[email].pass = hash; saveAccounts(a); }
+      });
+    }
+    err.classList.remove('show');
+    /* Credentials check out: switch the identity to this account and load
+       the profile + resume link saved under its email. */
+    REGISTERED_NAME = acct ? acct.name : 'Job seeker';
+    REGISTERED_EMAIL = email;
+    REGISTERED_PASS = '';
+    previewAccount = isPreview;
+    ACCOUNT_VERIFIED = true;
+    applyIdentity(REGISTERED_NAME, email);
+    loadProfileFor(email);
+    setSession(email);
+    finishLogin();
+    toast(resumeLinked ? 'Logged in — welcome back. Your profile and your resume link are right where you left them.' : 'Logged in — welcome back. Your profile is tied to this account.');
+  });
 });
 
 
@@ -7458,7 +7548,7 @@ updateCompleteness();
   if(isRegisteredSession){
     REGISTERED_NAME = acct.name;
     REGISTERED_EMAIL = email;
-    REGISTERED_PASS = acct.pass;
+    REGISTERED_PASS = '';
     previewAccount = false;
     ACCOUNT_VERIFIED = true;
     applyIdentity(acct.name, email);
